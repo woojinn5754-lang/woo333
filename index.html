@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>부산고딩 D-DAY | 학업 RPG 퀘스트 대시보드</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Pretendard & Montserrat -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'sans-serif'],
+            display: ['"Montserrat"', '"Noto Sans KR"', 'sans-serif'],
+          },
+          colors: {
+            busan: {
+              50: '#f0f7ff',
+              100: '#e0effe',
+              200: '#bae0fd',
+              500: '#0ea5e9',
+              700: '#0369a1',
+              800: '#075985',
+              900: '#0c4a6e',
+              950: '#082f49',
+            },
+            coral: {
+              50: '#fff1f2',
+              100: '#ffe4e6',
+              500: '#f43f5e',
+              600: '#e11d48',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .progress-fill {
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .schedule-card {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .schedule-card:active {
+      transform: scale(0.99);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-animate {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(0.9); }
+      50% { opacity: 1; transform: translateY(-24px) scale(1.1); }
+      100% { opacity: 0; transform: translateY(-48px) scale(1); }
+    }
+    .xp-popup {
+      animation: floatUp 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes bossPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .boss-icon-anim {
+      animation: bossPulse 2.4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- 상단 네비게이션 헤더 -->
+  <header class="bg-busan-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-2xl mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="bg-white/15 p-2 rounded-xl backdrop-blur-sm">
+          <i data-lucide="swords" class="w-6 h-6 text-amber-300"></i>
+        </div>
+        <div>
+          <span class="text-[11px] font-semibold tracking-wider text-busan-200 uppercase block leading-none mb-1">
+            부기플래너즈 · 학업 RPG 퀘스트
+          </span>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none flex items-center gap-1.5">
+            부산고딩 D-DAY <span class="text-[11px] bg-amber-400 text-slate-900 font-black px-1.5 py-0.5 rounded-md">QUEST</span>
+          </h1>
+        </div>
+      </div>
+      <div class="text-right">
+        <span id="todayDateBadge" class="inline-block bg-busan-800/80 border border-busan-500/40 text-xs font-medium px-3 py-1.5 rounded-full text-busan-100">
+          오늘 날짜 로딩중...
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 컨테이너 -->
+  <main class="max-w-2xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
+
+    <!-- 0. 플레이어(고등학생) 레벨 & 스탯 RPG 상태창 -->
+    <section class="bg-white rounded-2xl p-4 border-2 border-busan-200 shadow-sm relative overflow-hidden">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div id="playerAvatarBox" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-busan-500 to-busan-800 text-white flex flex-col items-center justify-center shadow-md shrink-0 border-2 border-amber-300">
+            <span id="playerEmoji" class="text-2xl leading-none">🎒</span>
+            <span id="playerLevelBadge" class="text-[10px] font-black tracking-tighter bg-amber-400 text-slate-900 px-1.5 rounded mt-0.5">LV.1</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="playerRankTitle" class="text-xs font-extrabold text-busan-700 bg-busan-50 border border-busan-200 px-2 py-0.5 rounded-md">
+                해운대 새내기 탐험가
+              </span>
+              <span class="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md flex items-center gap-1">
+                🔥 <span id="completedQuestCount">0</span>퀘스트 클리어
+              </span>
+            </div>
+            <h2 class="text-base font-extrabold text-slate-900 mt-1">
+              다음 칭호까지 <span id="xpToNextText" class="text-busan-700">150 XP</span> 남음!
+            </h2>
+          </div>
+        </div>
+        <div class="text-right shrink-0">
+          <span class="text-[11px] font-bold text-slate-400 block">총 획득 경험치</span>
+          <span id="totalXpText" class="font-display text-xl font-black text-busan-700">0 XP</span>
+        </div>
+      </div>
+
+      <!-- XP 경험치 게이지 바 -->
+      <div class="mt-3">
+        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200">
+          <div id="xpBarFill" class="progress-fill h-full bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 rounded-full" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. 지필고사 최종 보스 레이드 배너 & 보스 방어막 해제율 -->
+    <section class="bg-gradient-to-br from-busan-700 via-busan-800 to-busan-900 rounded-2xl p-5 text-white shadow-lg relative overflow-hidden">
+      <div class="absolute -right-8 -top-8 w-36 h-36 bg-white/5 rounded-full pointer-events-none"></div>
+      <div class="absolute -left-6 -bottom-10 w-28 h-28 bg-busan-500/10 rounded-full pointer-events-none"></div>
+
+      <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/15">
+        <div>
+          <div class="inline-flex items-center gap-1.5 bg-rose-500/25 border border-rose-400/40 px-2.5 py-1 rounded-lg text-xs font-bold text-rose-200 mb-2">
+            <i data-lucide="skull" class="w-3.5 h-3.5 text-rose-300"></i>
+            <span id="mainExamTitle">최종 보스전까지</span>
+          </div>
+          <div class="flex items-baseline gap-2.5">
+            <span class="text-3xl sm:text-4xl boss-icon-anim inline-block" aria-hidden="true">👾</span>
+            <span id="mainExamDday" class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-white">
+              D-14
+            </span>
+            <span id="mainExamDateText" class="text-sm text-busan-200 font-medium">
+              (2026.12.23)
+            </span>
+          </div>
+        </div>
+
+        <button onclick="openExamModal()" class="self-start sm:self-center bg-white/15 hover:bg-white/25 active:bg-white/30 text-white text-sm font-semibold px-4 py-3 rounded-xl flex items-center gap-2 transition cursor-pointer">
+          <i data-lucide="settings-2" class="w-4 h-4"></i>
+          <span>보스전(시험) 설정</span>
+        </button>
+      </div>
+
+      <div class="relative z-10 pt-4">
+        <div class="flex items-center justify-between text-sm mb-2">
+          <span class="font-semibold text-busan-100 flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-300"></i>
+            보스 방어막 해제율 (수행평가 클리어)
+          </span>
+          <div class="flex items-center gap-2">
+            <span id="progressCountText" class="text-xs text-busan-200 font-medium">0 / 0 퀘스트</span>
+            <span id="progressPercentText" class="font-display text-lg font-extrabold text-emerald-300">0%</span>
+          </div>
+        </div>
+        <div class="w-full h-3.5 bg-busan-950/60 rounded-full overflow-hidden p-0.5 border border-white/10">
+          <div id="progressBarFill" class="progress-fill h-full bg-gradient-to-r from-sky-400 to-emerald-400 rounded-full" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 상단 액션 버튼 & 필터 탭 -->
+    <section class="space-y-3">
+      <button onclick="openScheduleModal()" class="w-full bg-busan-700 hover:bg-busan-800 active:bg-busan-900 text-white font-bold text-base py-4 px-5 rounded-2xl shadow-md flex items-center justify-center gap-2 transition cursor-pointer">
+        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+        <span>새 수행평가 퀘스트 수주하기 (+XP)</span>
+      </button>
+
+      <div class="grid grid-cols-3 gap-2 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200/80">
+        <button onclick="setFilter('active')" id="tab-active" class="py-2.5 px-3 rounded-xl text-sm font-bold transition cursor-pointer bg-busan-700 text-white">
+          진행 퀘스트 <span id="count-active" class="ml-1 text-xs opacity-90">0</span>
+        </button>
+        <button onclick="setFilter('completed')" id="tab-completed" class="py-2.5 px-3 rounded-xl text-sm font-bold transition cursor-pointer text-slate-600 hover:bg-slate-100">
+          클리어 완료 <span id="count-completed" class="ml-1 text-xs opacity-80">0</span>
+        </button>
+        <button onclick="setFilter('all')" id="tab-all" class="py-2.5 px-3 rounded-xl text-sm font-bold transition cursor-pointer text-slate-600 hover:bg-slate-100">
+          전체 도감 <span id="count-all" class="ml-1 text-xs opacity-80">0</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. 수행평가 퀘스트 목록 영역 -->
+    <section id="scheduleListContainer" class="space-y-3 pb-4"></section>
+
+    <!-- 빈 상태 안내 -->
+    <div id="emptyState" class="hidden bg-white rounded-2xl p-8 text-center border border-slate-200/80 shadow-xs">
+      <div class="text-4xl mb-2">🎉</div>
+      <h3 class="text-base font-extrabold text-slate-800 mb-1">표시할 퀘스트가 없습니다!</h3>
+      <p class="text-xs text-slate-500">모든 수행평가를 클리어했거나 새로운 퀘스트를 추가해보세요.</p>
+    </div>
+
+  </main>
+
+  <!-- 푸터 -->
+  <footer class="max-w-2xl w-full mx-auto px-4 py-5 text-center text-xs text-slate-400 border-t border-slate-200/80 mt-auto">
+    <p class="font-semibold text-slate-500">2026 디지털새싹 AI 소셜벤처 스튜디오 · 팀 부기플래너즈</p>
+    <p class="mt-1">Made with Gemini AI · 브라우저 LocalStorage 자동 저장 지원</p>
+  </footer>
+
+  <!-- [모달 1] 수행평가 퀘스트 추가 / 수정 모달 -->
+  <div id="scheduleModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 modal-animate max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="scheduleModalTitle" class="text-lg font-extrabold text-slate-900">새 수행평가 퀘스트 수주</h3>
+        <button onclick="closeScheduleModal()" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="scheduleForm" onsubmit="handleScheduleSubmit(event)" class="space-y-4">
+        <input type="hidden" id="editScheduleId" />
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">빠른 과목 선택</label>
+          <div class="flex flex-wrap gap-1.5 mb-2">
+            <button type="button" onclick="selectQuickSubject('국어')" class="px-2.5 py-1.5 rounded-lg bg-busan-50 hover:bg-busan-100 text-busan-800 text-xs font-bold cursor-pointer">국어</button>
+            <button type="button" onclick="selectQuickSubject('수학')" class="px-2.5 py-1.5 rounded-lg bg-busan-50 hover:bg-busan-100 text-busan-800 text-xs font-bold cursor-pointer">수학</button>
+            <button type="button" onclick="selectQuickSubject('영어')" class="px-2.5 py-1.5 rounded-lg bg-busan-50 hover:bg-busan-100 text-busan-800 text-xs font-bold cursor-pointer">영어</button>
+            <button type="button" onclick="selectQuickSubject('한국사')" class="px-2.5 py-1.5 rounded-lg bg-busan-50 hover:bg-busan-100 text-busan-800 text-xs font-bold cursor-pointer">한국사</button>
+            <button type="button" onclick="selectQuickSubject('통합사회')" class="px-2.5 py-1.5 rounded-lg bg-busan-50 hover:bg-busan-100 text-busan-800 text-xs font-bold cursor-pointer">통합사회</button>
+            <button type="button" onclick="selectQuickSubject('통합과학')" class="px-2.5 py-1.5 rounded-lg bg-busan-50 hover:bg-busan-100 text-busan-800 text-xs font-bold cursor-pointer">통합과학</button>
+            <button type="button" onclick="selectQuickSubject('정보')" class="px-2.5 py-1.5 rounded-lg bg-busan-50 hover:bg-busan-100 text-busan-800 text-xs font-bold cursor-pointer">정보</button>
+            <button type="button" onclick="selectQuickSubject('체육·예술')" class="px-2.5 py-1.5 rounded-lg bg-busan-50 hover:bg-busan-100 text-busan-800 text-xs font-bold cursor-pointer">체육·예술</button>
+          </div>
+          <input type="text" id="inputSubject" required placeholder="예: 수학, 통합과학, 정보" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-busan-700 focus:outline-none text-sm font-semibold" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">수행평가 / 퀘스트 내용</label>
+          <input type="text" id="inputTitle" required placeholder="예: 함수의 극한 서술형 평가 제출" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-busan-700 focus:outline-none text-sm font-semibold" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">마감일</label>
+            <input type="date" id="inputDueDate" required class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:border-busan-700 focus:outline-none text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">반영 비율(%) · 보상XP</label>
+            <input type="number" id="inputWeight" min="1" max="100" value="20" required class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:border-busan-700 focus:outline-none text-sm font-semibold" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">준비물 · 공략 메모 (선택)</label>
+          <input type="text" id="inputMemo" placeholder="예: A4 1장 출력, 교과서 42쪽 참고" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-busan-700 focus:outline-none text-sm" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-2">
+          <button type="button" onclick="closeScheduleModal()" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer">
+            취소
+          </button>
+          <button type="submit" class="py-3.5 rounded-xl bg-busan-700 hover:bg-busan-800 text-white font-bold text-sm shadow-md cursor-pointer">
+            퀘스트 저장하기
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- [모달 2] 지필고사(최종 보스전) 설정 모달 -->
+  <div id="examModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 modal-animate">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-extrabold text-slate-900">👾 보스전(지필고사) 설정</h3>
+        <button onclick="closeExamModal()" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form onsubmit="handleExamSubmit(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">시험 이름</label>
+          <input type="text" id="inputExamTitle" required placeholder="예: 2학기 기말고사 (최종 보스전)" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-busan-700 focus:outline-none text-sm font-semibold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">시험 시작일</label>
+          <input type="date" id="inputExamDate" required class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-busan-700 focus:outline-none text-sm font-semibold" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 pt-2">
+          <button type="button" onclick="closeExamModal()" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer">
+            취소
+          </button>
+          <button type="submit" class="py-3.5 rounded-xl bg-busan-700 hover:bg-busan-800 text-white font-bold text-sm shadow-md cursor-pointer">
+            보스전 적용
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- [모달 3] 삭제 확인 모달 -->
+  <div id="deleteModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl shadow-2xl p-6 text-center modal-animate">
+      <div class="w-12 h-12 rounded-2xl bg-coral-100 text-coral-600 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="trash-2" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-base font-extrabold text-slate-900 mb-1">퀘스트를 삭제할까요?</h3>
+      <p class="text-xs text-slate-500 mb-5">삭제된 일정은 다시 복구할 수 없습니다.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="closeDeleteModal()" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer">
+          취소
+        </button>
+        <button onclick="confirmDelete()" class="py-3 rounded-xl bg-coral-600 hover:bg-coral-500 text-white font-bold text-sm cursor-pointer">
+          삭제하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 배너 -->
+  <div id="toastBanner" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-sm font-semibold px-5 py-3 rounded-full shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50 flex items-center gap-2">
+    <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+    <span id="toastMessage">퀘스트 보상 획득!</span>
+  </div>
+
+  <!-- 레벨업 축하 모달 -->
+  <div id="levelUpModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl shadow-2xl p-6 text-center border-4 border-amber-300 modal-animate">
+      <div class="text-5xl mb-2 animate-bounce" id="levelUpEmoji">👑</div>
+      <span class="inline-block bg-amber-100 text-amber-800 text-xs font-black px-3 py-1 rounded-full mb-2">LEVEL UP!</span>
+      <h3 id="levelUpTitle" class="text-xl font-black text-slate-900 mb-1">LV.2 달성!</h3>
+      <p id="levelUpRank" class="text-sm font-bold text-busan-700 mb-4">광안리 성실 러너 칭호 획득!</p>
+      <button onclick="closeLevelUpModal()" class="w-full py-3.5 rounded-xl bg-busan-700 hover:bg-busan-800 text-white font-extrabold text-sm shadow-md cursor-pointer">
+        계속 도전하기 🔥
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 전역 상태 및 RPG 레벨 설정
+    // ==========================================
+    let schedules = [];
+    let currentFilter = 'active';
+    let deleteTargetId = null;
+    let lastKnownLevel = null;
+
+    const LEVEL_TIERS = [
+      { level: 1, minXp: 0,    emoji: '🎒', title: '해운대 새내기 탐험가' },
+      { level: 2, minXp: 150,  emoji: '📘', title: '광안리 성실 러너' },
+      { level: 3, minXp: 350,  emoji: '⚔️', title: '서면 퀘스트 헌터' },
+      { level: 4, minXp: 600,  emoji: '🛡️', title: '남포동 수행 마스터' },
+      { level: 5, minXp: 900,  emoji: '👑', title: '부산 전설의 전교 1등' }
+    ];
+
+    function getQuestXp(weight) {
+      return Math.max(50, Number(weight || 10) * 5);
+    }
+
+    // ==========================================
+    // 2. 날짜 및 보안 유틸리티 함수
+    // ==========================================
+    function getFutureDateStr(daysOffset) {
+      const d = new Date();
+      d.setDate(d.getDate() + daysOffset);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function calculateDday(targetDateStr) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const [y, m, d] = targetDateStr.split('-').map(Number);
+      const target = new Date(y, m - 1, d);
+      target.setHours(0, 0, 0, 0);
+      return Math.round((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function formatKoreanDate(dateStr) {
+      const [y, m, d] = dateStr.split('-');
+      return `${y}.${m}.${d}`;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // ==========================================
+    // 3. LocalStorage 데이터 관리
+    // ==========================================
+    const STORAGE_KEY_SCHEDULES = 'busan_high_dday_schedules_v2';
+    const STORAGE_KEY_EXAM = 'busan_high_dday_exam_v2';
+
+    let examInfo = {
+      title: '2학기 기말고사 (최종 보스전)',
+      date: getFutureDateStr(14)
+    };
+
+    function loadData() {
+      try {
+        const savedExam = localStorage.getItem(STORAGE_KEY_EXAM);
+        if (savedExam) examInfo = JSON.parse(savedExam);
+
+        const savedSchedules = localStorage.getItem(STORAGE_KEY_SCHEDULES);
+        if (savedSchedules) {
+          schedules = JSON.parse(savedSchedules);
+        } else {
+          schedules = [
+            {
+              id: 'q1',
+              subject: '국어',
+              title: '현대시 비평문 작성 및 발표 퀘스트',
+              dueDate: getFutureDateStr(2),
+              weight: 20,
+              completed: false,
+              memo: '작품 2편 비교 분석지 A4 1장 제출'
+            },
+            {
+              id: 'q2',
+              subject: '수학',
+              title: '함수의 극한 서술형 문제풀이 평가',
+              dueDate: getFutureDateStr(5),
+              weight: 25,
+              completed: false,
+              memo: '교과서 중단원 마무리 문제 복습 필수'
+            },
+            {
+              id: 'q3',
+              subject: '영어',
+              title: '영어 에세이 라이팅 & 스피킹 테스트',
+              dueDate: getFutureDateStr(7),
+              weight: 30,
+              completed: true,
+              memo: '1분 스피치 대본 암기 완료'
+            },
+            {
+              id: 'q4',
+              subject: '정보',
+              title: '파이썬 데이터 분석 미니 프로젝트 제출',
+              dueDate: getFutureDateStr(9),
+              weight: 30,
+              completed: false,
+              memo: '부산 기온 데이터 시각화 그래프 첨부'
+            },
+            {
+              id: 'q5',
+              subject: '통합과학',
+              title: '산과 염기 중화반응 실험 보고서',
+              dueDate: getFutureDateStr(11),
+              weight: 15,
+              completed: false,
+              memo: '실험실 조별 결과표 정리'
+            }
+          ];
+          saveSchedules();
+        }
+      } catch (e) {
+        console.error('데이터 로드 오류:', e);
+      }
+    }
+
+    function saveSchedules() {
+      try {
+        localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(schedules));
+      } catch (e) {
+        console.error('일정 저장 오류:', e);
+      }
+    }
+
+    function saveExamInfo() {
+      try {
+        localStorage.setItem(STORAGE_KEY_EXAM, JSON.stringify(examInfo));
+      } catch (e) {
+        console.error('시험 정보 저장 오류:', e);
+      }
+    }
+
+    // ==========================================
+    // 4. RPG 레벨 · 경험치 · 진행률 업데이트
+    // ==========================================
+    function updateProgressAndCounts() {
+      const total = schedules.length;
+      const completedItems = schedules.filter(s => s.completed);
+      const completedCount = completedItems.length;
+      const activeCount = total - completedCount;
+
+      document.getElementById('count-active').textContent = activeCount;
+      document.getElementById('count-completed').textContent = completedCount;
+      document.getElementById('count-all').textContent = total;
+      document.getElementById('completedQuestCount').textContent = completedCount;
+
+      // 보스 방어막 해제율 (완료 비율)
+      const percent = total === 0 ? 0 : Math.round((completedCount / total) * 100);
+      document.getElementById('progressCountText').textContent = `${completedCount} / ${total} 퀘스트`;
+      document.getElementById('progressPercentText').textContent = `${percent}%`;
+      document.getElementById('progressBarFill').style.width = `${percent}%`;
+
+      // 총 경험치(XP) 및 레벨 계산
+      const totalXp = completedItems.reduce((sum, item) => sum + getQuestXp(item.weight), 0);
+      document.getElementById('totalXpText').textContent = `${totalXp} XP`;
+
+      let currentTier = LEVEL_TIERS[0];
+      let nextTier = null;
+
+      for (let i = 0; i < LEVEL_TIERS.length; i++) {
+        if (totalXp >= LEVEL_TIERS[i].minXp) {
+          currentTier = LEVEL_TIERS[i];
+          nextTier = LEVEL_TIERS[i + 1] || null;
+        }
+      }
+
+      document.getElementById('playerEmoji').textContent = currentTier.emoji;
+      document.getElementById('playerLevelBadge').textContent = `LV.${currentTier.level}`;
+      document.getElementById('playerRankTitle').textContent = currentTier.title;
+
+      if (nextTier) {
+        const needed = nextTier.minXp - totalXp;
+        const range = nextTier.minXp - currentTier.minXp;
+        const gainedInLevel = totalXp - currentTier.minXp;
+        const xpPercent = Math.min(100, Math.round((gainedInLevel / range) * 100));
+        document.getElementById('xpToNextText').textContent = `${needed} XP`;
+        document.getElementById('xpBarFill').style.width = `${xpPercent}%`;
+      } else {
+        document.getElementById('xpToNextText').textContent = 'MAX RANK!';
+        document.getElementById('xpBarFill').style.width = '100%';
+      }
+
+      // 레벨업 축하 팝업 트리거
+      if (lastKnownLevel !== null && currentTier.level > lastKnownLevel) {
+        openLevelUpModal(currentTier);
+      }
+      lastKnownLevel = currentTier.level;
+    }
+
+    function openLevelUpModal(tier) {
+      document.getElementById('levelUpEmoji').textContent = tier.emoji;
+      document.getElementById('levelUpTitle').textContent = `LV.${tier.level} 달성!`;
+      document.getElementById('levelUpRank').textContent = `${tier.title} 칭호 획득!`;
+      const modal = document.getElementById('levelUpModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeLevelUpModal() {
+      const modal = document.getElementById('levelUpModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // ==========================================
+    // 5. 메인 대시보드 렌더링
+    // ==========================================
+    function renderDashboard() {
+      const now = new Date();
+      const days = ['일', '월', '화', '수', '목', '금', '토'];
+      document.getElementById('todayDateBadge').textContent =
+        `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')} (${days[now.getDay()]})`;
+
+      const examDiff = calculateDday(examInfo.date);
+      document.getElementById('mainExamTitle').textContent = `${examInfo.title}까지`;
+      document.getElementById('mainExamDateText').textContent = `(${formatKoreanDate(examInfo.date)})`;
+      if (examDiff > 0) {
+        document.getElementById('mainExamDday').textContent = `D-${examDiff}`;
+      } else if (examDiff === 0) {
+        document.getElementById('mainExamDday').textContent = 'D-DAY!';
+      } else {
+        document.getElementById('mainExamDday').textContent = `D+${Math.abs(examDiff)}`;
+      }
+
+      updateProgressAndCounts();
+
+      ['active', 'completed', 'all'].forEach(tab => {
+        const btn = document.getElementById(`tab-${tab}`);
+        if (!btn) return;
+        if (tab === currentFilter) {
+          btn.className = 'py-2.5 px-3 rounded-xl text-sm font-bold transition cursor-pointer bg-busan-700 text-white';
+        } else {
+          btn.className = 'py-2.5 px-3 rounded-xl text-sm font-bold transition cursor-pointer text-slate-600 hover:bg-slate-100';
+        }
+      });
+
+      let filtered = schedules.filter(item => {
+        if (currentFilter === 'active') return !item.completed;
+        if (currentFilter === 'completed') return item.completed;
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (a.completed !== b.completed) return a.completed ? 1 : -1;
+        return calculateDday(a.dueDate) - calculateDday(b.dueDate);
+      });
+
+      const listContainer = document.getElementById('scheduleListContainer');
+      const emptyState = document.getElementById('emptyState');
+      listContainer.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+      }
+
+      filtered.forEach(item => {
+        const diff = calculateDday(item.dueDate);
+        const ddayLabel = diff > 0 ? `D-${diff}` : diff === 0 ? 'D-DAY' : `D+${Math.abs(diff)}`;
+        const isUrgent = !item.completed && diff >= 0 && diff <= 3;
+        const isOverdue = !item.completed && diff < 0;
+
+        let cardBorder = 'border-slate-200/90';
+        let badgeStyle = 'bg-busan-100 text-busan-800';
+        let statusTag = '';
+
+        if (item.completed) {
+          cardBorder = 'border-emerald-200 bg-emerald-50/30';
+          badgeStyle = 'bg-emerald-100 text-emerald-800';
+          statusTag = '<span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md"><i data-lucide="trophy" class="w-3 h-3"></i>CLEAR</span>';
+        } else if (isUrgent) {
+          cardBorder = 'border-coral-500 ring-1 ring-coral-500/30 bg-coral-50/20';
+          badgeStyle = 'bg-coral-600 text-white animate-pulse';
+          statusTag = '<span class="inline-flex items-center gap-1 text-[11px] font-bold text-coral-600 bg-coral-100 px-2 py-0.5 rounded-md"><i data-lucide="flame" class="w-3 h-3"></i>긴급 퀘스트</span>';
+        } else if (isOverdue) {
+          cardBorder = 'border-amber-300 bg-amber-50/30';
+          badgeStyle = 'bg-amber-500 text-white';
+          statusTag = '<span class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">기한 초과</span>';
+        }
+
+        const rewardXp = getQuestXp(item.weight);
+        const card = document.createElement('div');
+        card.className = `schedule-card bg-white rounded-2xl p-4 border ${cardBorder} shadow-xs flex items-start gap-3.5 relative`;
+        card.innerHTML = `
+          <button onclick="toggleComplete('${item.id}', this)" aria-label="퀘스트 완료 전환"
+            class="mt-0.5 w-7 h-7 rounded-xl border-2 flex items-center justify-center shrink-0 transition cursor-pointer ${
+              item.completed
+                ? 'bg-emerald-500 border-emerald-500 text-white'
+                : 'border-slate-300 hover:border-busan-700 bg-white'
+            }">
+            ${item.completed ? '<i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>' : ''}
+          </button>
+
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+              <span class="font-display text-xs font-extrabold px-2.5 py-0.5 rounded-lg ${badgeStyle}">
+                ${ddayLabel}
+              </span>
+              <span class="text-xs font-extrabold text-busan-700 bg-busan-50 border border-busan-200 px-2 py-0.5 rounded-md">
+                ${escapeHtml(item.subject)}
+              </span>
+              <span class="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                +${rewardXp} XP (${item.weight}%)
+              </span>
+              ${statusTag}
+            </div>
+            <h3 class="text-base font-bold text-slate-900 leading-snug ${item.completed ? 'line-through text-slate-400' : ''}">
+              ${escapeHtml(item.title)}
+            </h3>
+            <p class="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
+              <span>마감: ${formatKoreanDate(item.dueDate)}</span>
+              ${item.memo ? `<span>·</span><span class="truncate">${escapeHtml(item.memo)}</span>` : ''}
+            </p>
+          </div>
+
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="openScheduleModal('${item.id}')" aria-label="일정 수정"
+              class="p-2.5 rounded-xl text-slate-400 hover:text-busan-700 hover:bg-busan-50 transition cursor-pointer">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
+            <button onclick="openDeleteModal('${item.id}')" aria-label="일정 삭제"
+              class="p-2.5 rounded-xl text-slate-400 hover:text-coral-600 hover:bg-coral-50 transition cursor-pointer">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+        listContainer.appendChild(card);
+      });
+
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+    }
+
+    // ==========================================
+    // 6. 사용자 인터랙션 핸들러
+    // ==========================================
+    function setFilter(filter) {
+      currentFilter = filter;
+      renderDashboard();
+    }
+
+    function spawnFloatingXp(targetEl, xpAmount) {
+      if (!targetEl) return;
+      const rect = targetEl.getBoundingClientRect();
+      const popup = document.createElement('div');
+      popup.className = 'xp-popup fixed z-50 pointer-events-none font-display font-black text-amber-500 text-base drop-shadow-sm';
+      popup.style.left = `${rect.left + rect.width / 2 - 28}px`;
+      popup.style.top = `${rect.top - 10}px`;
+      popup.textContent = `+${xpAmount} XP!`;
+      document.body.appendChild(popup);
+      setTimeout(() => popup.remove(), 1150);
+    }
+
+    function toggleComplete(id, btnEl) {
+      const idx = schedules.findIndex(s => s.id === id);
+      if (idx === -1) return;
+
+      const wasCompleted = schedules[idx].completed;
+      schedules[idx].completed = !wasCompleted;
+      const xp = getQuestXp(schedules[idx].weight);
+
+      if (!wasCompleted) {
+        spawnFloatingXp(btnEl, xp);
+        showToast(`퀘스트 클리어! +${xp} XP 획득!`);
+      } else {
+        showToast('퀘스트 완료 상태가 해제되었습니다.');
+      }
+
+      saveSchedules();
+      renderDashboard();
+    }
+
+    function openDeleteModal(id) {
+      deleteTargetId = id;
+      const modal = document.getElementById('deleteModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDeleteModal() {
+      deleteTargetId = null;
+      const modal = document.getElementById('deleteModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmDelete() {
+      if (!deleteTargetId) return;
+      schedules = schedules.filter(s => s.id !== deleteTargetId);
+      saveSchedules();
+      closeDeleteModal();
+      renderDashboard();
+      showToast('퀘스트가 삭제되었습니다.');
+    }
+
+    function openScheduleModal(editId = null) {
+      const modal = document.getElementById('scheduleModal');
+      const form = document.getElementById('scheduleForm');
+      form.reset();
+      document.getElementById('editScheduleId').value = editId || '';
+
+      if (editId) {
+        const item = schedules.find(s => s.id === editId);
+        if (item) {
+          document.getElementById('scheduleModalTitle').textContent = '수행평가 퀘스트 수정';
+          document.getElementById('inputSubject').value = item.subject;
+          document.getElementById('inputTitle').value = item.title;
+          document.getElementById('inputDueDate').value = item.dueDate;
+          document.getElementById('inputWeight').value = item.weight;
+          document.getElementById('inputMemo').value = item.memo || '';
+        }
+      } else {
+        document.getElementById('scheduleModalTitle').textContent = '새 수행평가 퀘스트 수주';
+        document.getElementById('inputDueDate').value = getFutureDateStr(5);
+        document.getElementById('inputWeight').value = 20;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeScheduleModal() {
+      const modal = document.getElementById('scheduleModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function selectQuickSubject(subjectName) {
+      document.getElementById('inputSubject').value = subjectName;
+    }
+
+    function handleScheduleSubmit(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editScheduleId').value;
+      const subject = document.getElementById('inputSubject').value.trim();
+      const title = document.getElementById('inputTitle').value.trim();
+      const dueDate = document.getElementById('inputDueDate').value;
+      const weight = Number(document.getElementById('inputWeight').value) || 10;
+      const memo = document.getElementById('inputMemo').value.trim();
+
+      if (!subject || !title || !dueDate) return;
+
+      if (editId) {
+        const idx = schedules.findIndex(s => s.id === editId);
+        if (idx !== -1) {
+          schedules[idx] = { ...schedules[idx], subject, title, dueDate, weight, memo };
+          showToast('퀘스트 정보가 수정되었습니다!');
+        }
+      } else {
+        schedules.push({
+          id: 'q_' + Date.now(),
+          subject,
+          title,
+          dueDate,
+          weight,
+          completed: false,
+          memo
+        });
+        showToast('새 수행평가 퀘스트가 등록되었습니다!');
+      }
+
+      saveSchedules();
+      closeScheduleModal();
+      renderDashboard();
+    }
+
+    function openExamModal() {
+      document.getElementById('inputExamTitle').value = examInfo.title;
+      document.getElementById('inputExamDate').value = examInfo.date;
+      const modal = document.getElementById('examModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeExamModal() {
+      const modal = document.getElementById('examModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleExamSubmit(e) {
+      e.preventDefault();
+      const title = document.getElementById('inputExamTitle').value.trim();
+      const date = document.getElementById('inputExamDate').value;
+      if (!title || !date) return;
+      examInfo = { title, date };
+      saveExamInfo();
+      closeExamModal();
+      renderDashboard();
+      showToast('보스전(지필고사) 일정이 업데이트되었습니다!');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      const msgEl = document.getElementById('toastMessage');
+      msgEl.textContent = msg;
+      banner.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      renderDashboard();
+    });
+  </script>
+</body>
+</html>
